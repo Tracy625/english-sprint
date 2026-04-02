@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>English Sprint · 7天英语突击训练</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ═══ Setup Screen ═══ -->
+<div id="setup-screen" class="setup-screen hidden">
+  <div class="setup-card">
+    <div class="setup-logo">⚡</div>
+    <h1 class="setup-title">English Sprint</h1>
+    <p class="setup-sub">AI 驱动的个人英语突击训练生成器</p>
+    <div class="setup-provider-hint">填写其中一个即可，两者功能完全等价</div>
+    <div class="setup-form">
+      <div class="setup-field">
+        <label>Gemini API Key</label>
+        <div class="input-wrap">
+          <input type="password" id="setup-gemini-key" placeholder="AIza..." autocomplete="off">
+          <button class="eye-btn" onclick="toggleVis('setup-gemini-key')">👁</button>
+        </div>
+        <p class="field-hint">AI 文本生成（gemini-2.5-pro）+ TTS 语音。<a href="https://aistudio.google.com/apikey" target="_blank">免费获取 →</a></p>
+      </div>
+      <div class="setup-divider"><span>或</span></div>
+      <div class="setup-field">
+        <label>MiniMax API Key</label>
+        <div class="input-wrap">
+          <input type="password" id="setup-minimax-key" placeholder="eyJ..." autocomplete="off">
+          <button class="eye-btn" onclick="toggleVis('setup-minimax-key')">👁</button>
+        </div>
+        <p class="field-hint">AI 文本生成（MiniMax-M2.7）+ TTS 语音（speech-02-hd）。</p>
+      </div>
+      <div class="setup-privacy">
+        🔒 API Key 仅存储在你的浏览器本地（localStorage），不会上传任何服务器。
+      </div>
+      <button class="setup-btn" id="setup-confirm-btn" onclick="App.setupConfirm()">开始使用 →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Main App ═══ -->
+<div id="app" class="app-layout hidden">
+
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-brand">
+      <span class="brand-icon">⚡</span>
+      <span class="brand-name">English Sprint</span>
+    </div>
+    <div class="header-scenario" id="header-scenario"></div>
+    <button class="header-btn" onclick="App.toggleSettings()" title="设置">⚙</button>
+  </header>
+
+  <!-- Settings Drawer -->
+  <div class="settings-drawer" id="settings-drawer">
+    <div class="settings-inner">
+      <div class="s-field">
+        <label>Gemini API Key</label>
+        <div class="input-wrap">
+          <input type="password" id="hdr-gemini-key" placeholder="AIza...">
+          <button class="eye-btn" onclick="toggleVis('hdr-gemini-key')">👁</button>
+        </div>
+      </div>
+      <div class="s-field">
+        <label>MiniMax API Key</label>
+        <div class="input-wrap">
+          <input type="password" id="hdr-minimax-key" placeholder="eyJ...">
+          <button class="eye-btn" onclick="toggleVis('hdr-minimax-key')">👁</button>
+        </div>
+      </div>
+      <div class="s-field s-field-sm">
+        <label>TTS 引擎</label>
+        <select id="hdr-tts-engine" onchange="App.setTtsEngine(this.value)">
+          <option value="auto">自动（推荐）</option>
+          <option value="gemini">Gemini TTS</option>
+          <option value="minimax">MiniMax T2A</option>
+          <option value="browser">浏览器内置</option>
+        </select>
+      </div>
+      <div class="s-field s-field-sm">
+        <label>语速</label>
+        <select id="hdr-tts-speed" onchange="App.setTtsSpeed(this.value)">
+          <option value="0.6">慢速 0.6×</option>
+          <option value="0.85" selected>正常 0.85×</option>
+          <option value="1">原速 1×</option>
+          <option value="1.2">快速 1.2×</option>
+        </select>
+      </div>
+      <button class="s-save-btn" onclick="App.saveSettings()">保存</button>
+      <span class="s-saved" id="s-saved-msg"></span>
+      <button class="s-clear-btn" onclick="App.clearAllData()" title="清空所有本地缓存和课程数据">清空缓存</button>
+    </div>
+  </div>
+
+  <!-- Body: sidebar + content -->
+  <div class="app-body">
+
+    <!-- Sidebar (desktop) -->
+    <nav class="sidebar" id="sidebar">
+      <div class="sidebar-days" id="sidebar-days">
+        <!-- populated dynamically -->
+      </div>
+      <div class="sidebar-actions">
+        <button class="nav-item nav-ai" id="nav-ai" onclick="App.switchTab('ai')" title="AI 自定义练习">
+          <span class="nav-icon">🤖</span>
+          <span class="nav-label">AI</span>
+        </button>
+        <button class="nav-item nav-new" id="nav-new" onclick="App.confirmNew()" title="新建训练">
+          <span class="nav-icon">＋</span>
+          <span class="nav-label">New</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Content area -->
+    <main class="content-area" id="content-area">
+
+      <!-- Chat panel (scenario collection) -->
+      <div class="panel" id="panel-chat">
+        <div class="chat-container">
+          <div class="chat-intro">
+            <div class="chat-intro-icon">💬</div>
+            <h2>描述你的场景</h2>
+            <p>告诉 AI 你即将面对的英语场景，它会通过几轮对话了解详情，然后为你生成专属的 7 天训练计划。</p>
+          </div>
+          <div class="chat-messages" id="chat-messages"></div>
+          <div class="chat-input-area">
+            <div class="chat-input-wrap">
+              <textarea id="chat-input" placeholder="用中文描述你的场景，比如：下周要和美国客户谈合同..." rows="2" onkeydown="App.chatKeydown(event)"></textarea>
+              <button class="chat-send-btn" id="chat-send-btn" onclick="App.sendChat()">
+                <span>发送</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Day panels (generated dynamically) -->
+      <div id="day-panels"></div>
+
+      <!-- AI custom tab -->
+      <div class="panel" id="panel-ai">
+        <div class="ai-tab-header">
+          <h2>AI 自定义练习生成</h2>
+          <p>输入你想练习的话题，AI 为你生成专属对话和句式。</p>
+        </div>
+        <div class="ai-gen-box">
+          <div class="ai-gen-row">
+            <textarea id="ai-gen-input" placeholder="输入话题，例如：如何礼貌拒绝对方的某个要求..." rows="3"></textarea>
+            <button class="ai-gen-btn" id="ai-gen-btn" onclick="App.generateCustom()">
+              生成
+            </button>
+          </div>
+          <div class="ai-quick-topics" id="ai-quick-topics">
+            <!-- populated dynamically -->
+          </div>
+        </div>
+        <div id="ai-gen-results"></div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Bottom nav (mobile) -->
+  <nav class="bottom-nav" id="bottom-nav">
+    <div class="bottom-days" id="bottom-days"></div>
+    <button class="bottom-item bottom-ai" onclick="App.switchTab('ai')">
+      <span>🤖</span><span>AI</span>
+    </button>
+    <button class="bottom-item bottom-new" onclick="App.confirmNew()">
+      <span>＋</span><span>New</span>
+    </button>
+  </nav>
+
+</div>
+
+<!-- ═══ Generation Progress Overlay ═══ -->
+<div class="gen-overlay hidden" id="gen-overlay">
+  <div class="gen-overlay-card">
+    <div class="gen-spinner"></div>
+    <div class="gen-overlay-title">正在生成你的专属训练计划...</div>
+    <div class="gen-progress-wrap">
+      <div class="gen-progress-bar">
+        <div class="gen-progress-fill" id="gen-progress-fill"></div>
+      </div>
+      <div class="gen-progress-text" id="gen-progress-text">准备中...</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Toast ═══ -->
+<div class="toast hidden" id="toast"></div>
+
+<script src="tts.js"></script>
+<script src="ai.js"></script>
+<script src="components.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
